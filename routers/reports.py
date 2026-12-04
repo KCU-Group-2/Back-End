@@ -140,8 +140,8 @@ def report_resource(
 
     report_count = len(distinct_reporters)
 
-    # 3 different reporters -> review, stop normal availability.
-    if report_count >= 3:
+    # 2 different reporters -> review, stop normal availability.
+    if report_count >= 2:
         (
             admin.table("resources")
             .update({"moderation_status": "review"})
@@ -152,7 +152,7 @@ def report_resource(
     return {
         "message": "Report submitted.",
         "report_count": report_count,
-        "under_review": report_count >= 3
+        "under_review": report_count >= 2
     }
 
 
