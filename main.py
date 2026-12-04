@@ -71,9 +71,16 @@ def home():
 
 @app.post("/courses")
 def create_course(course: CourseCreate):
-    subject = course.subject.strip().upper()
-    course_number = course.course_number.strip()
-    title = course.title.strip()
+    subject = " ".join(course.subject.split()).upper()
+    course_number = course.course_number.strip().upper()
+
+    title = " ".join(
+        word.upper()
+        if word.upper() in {"I", "II", "III", "IV", "V", "AI", "SQL", "UW", "US"}
+        else word.capitalize()
+        for word in course.title.split()
+    )
+
     description = course.description.strip()
 
     if not subject or not course_number or not title:

@@ -6,6 +6,9 @@ from dotenv import load_dotenv
 
 import os
 
+import httpx
+
+import logging
 
 load_dotenv()
 
@@ -168,8 +171,64 @@ def login(request: LoginRequest):
     except HTTPException:
         raise
 
-    except Exception:
+    except Exception as e:
+        status = getattr(e, "status", None)
+        code = getattr(e, "code", None)
+
+        # 서버 로그에 오류 유형 기록
+        logging.error(
+            "Login error: type=%s, status=%s, code=%s",
+            type(e).__name__,
+            status,
+            code
+        )
+
+        # 요청 횟수 초과
+        if status == 429 or code in (
+            "over_request_rate_limit",
+            "over_email_send_rate_limit"
+        ):
+            raise HTTPException(
+                status_code=429,
+                detail="Too many attempts. Please try again later."
+            )
+
+        # Supabase 서버 장애
+        if isinstance(status, int) and status >= 500:
+            raise HTTPException(
+                status_code=503,
+                detail="Server temporarily unavailable. Please try again later."
+            )
+
+        # 서버 연결 오류
+        if (
+            isinstance(e, httpx.TransportError)
+            or (
+                type(e).__name__ == "AuthRetryableError"
+                and status in (None, 0)
+            )
+        ):
+            raise HTTPException(
+                status_code=503,
+                detail="Unable to connect to the server."
+            )
+
+        # 이메일 또는 비밀번호 오류
+        if code == "invalid_credentials":
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid email or password."
+            )
+
+        # 이메일 인증 미완료
+        if code == "email_not_confirmed":
+            raise HTTPException(
+                status_code=403,
+                detail="Please confirm your email before logging in."
+            )
+
+        # 기타 예상하지 못한 오류
         raise HTTPException(
-            status_code=401,
-            detail="Invalid email or password."
+            status_code=500,
+            detail="An unexpected error occurred. Please try again later."
         )

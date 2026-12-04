@@ -26,6 +26,18 @@ def require_admin(current_user):
     if user_email not in admin_emails:
         raise HTTPException(status_code=403, detail="Admin access required.")
 
+@router.get("/admin/status")
+def get_admin_status(
+    current_user=Depends(get_current_user)
+):
+    try:
+        require_admin(current_user)
+        return {"is_admin": True}
+
+    except HTTPException as e:
+        if e.status_code == 403:
+            return {"is_admin": False}
+        raise
 
 # ---------------------------------------------------------
 # Submit report
@@ -470,3 +482,61 @@ def reject_report(
         "message": "Reports rejected. Resource restored.",
         "resource_id": resource_id
     }
+
+@router.get("/admin/resources/{resource_id}/pdf")
+def get_admin_resource_pdf(
+    resource_id: int,
+    current_user=Depends(get_current_user)
+):
+    require_admin(current_user)
+
+    admin = get_supabase_admin()
+
+    response = (
+        admin.table("resources")
+        .select("pdf_path, moderation_status")
+        .eq("id", resource_id)
+        .execute()
+    )
+
+    if not response.data:
+        raise HTTPException(
+            status_code=404,
+            detail="Resource not found."
+        )
+
+    resource = response.data[0]
+
+    if resource.get("moderation_status") != "review":
+        raise HTTPException(
+            status_code=403,
+            detail="This resource is not under review."
+        )
+
+    pdf_path = resource.get("pdf_path")
+
+    if not pdf_path:
+        raise HTTPException(
+            status_code=404,
+            detail="PDF not found."
+        )
+
+    signed = (
+        admin.storage
+        .from_("resource-pdfs")
+        .create_signed_url(pdf_path, 600)
+    )
+
+    url = (
+        signed.get("signedURL")
+        or signed.get("signedUrl")
+        or signed.get("signed_url")
+    )
+
+    if not url:
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to open PDF."
+        )
+
+    return {"url": url}
