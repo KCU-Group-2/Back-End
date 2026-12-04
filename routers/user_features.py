@@ -43,6 +43,30 @@ def get_my_points(
         "points": points
     }
 
+# ---------------------------------------------------------
+# Point transaction history
+# ---------------------------------------------------------
+
+@router.get("/me/point-transactions")
+def get_my_point_transactions(
+    current_user=Depends(get_current_user)
+):
+    admin = get_supabase_admin()
+
+    response = (
+        admin.table("point_transactions")
+        .select(
+            "id, amount, transaction_type, "
+            "resource_id, request_id, created_at"
+        )
+        .eq("user_id", str(current_user.id))
+        .order("created_at", desc=True)
+        .execute()
+    )
+
+    return {
+        "transactions": response.data
+    }
 
 # ---------------------------------------------------------
 # Unlock a resource
