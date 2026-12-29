@@ -455,6 +455,12 @@ END;
 $$;
 
 
+-- Restrict direct RPC access to the backend service role.
+
+REVOKE EXECUTE
+ON FUNCTION public.unlock_resource(UUID, BIGINT)
+FROM PUBLIC, anon, authenticated;
+
 GRANT EXECUTE
 ON FUNCTION public.unlock_resource(UUID, BIGINT)
 TO service_role;
